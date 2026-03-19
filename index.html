@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Sistema BPe</title>
+
+<style>
+body { font-family: Arial; margin:0; background:#f5f5f5; }
+
+.tela { display:none; padding:15px; }
+.ativa { display:block; }
+
+.topo {
+    background: green;
+    color:white;
+    padding:10px;
+    text-align:center;
+    font-weight:bold;
+}
+
+.card {
+    background:white;
+    padding:10px;
+    border-radius:10px;
+    margin-top:10px;
+}
+
+button, select {
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border-radius:8px;
+}
+
+.azul { background:#4b3df5; color:white; }
+.verde { background:green; color:white; }
+.vermelho { background:red; color:white; }
+
+.menu {
+    position:fixed;
+    bottom:0;
+    width:100%;
+    display:flex;
+    background:white;
+}
+
+.menu button { flex:1; }
+</style>
+</head>
+
+<body>
+
+<div class="topo">Sistema BPe</div>
+
+<!-- VENDA -->
+<div id="venda" class="tela ativa">
+<div class="card">
+<h3>Venda</h3>
+
+<select id="origem" onchange="atualizarDestinos()"></select>
+<select id="destino"></select>
+
+<button class="azul" onclick="vender()">Vender</button>
+<button onclick="reimprimir()">Reimprimir Último</button>
+
+</div>
+</div>
+
+<!-- CAIXA -->
+<div id="caixa" class="tela">
+<div class="card">
+<h3>Caixa</h3>
+
+<p>Entradas: R$ <span id="entrada">0.00</span></p>
+<p>Passagens: <span id="qtd">0</span></p>
+
+<button class="vermelho" onclick="fecharCaixa()">Fechar Caixa</button>
+</div>
+</div>
+
+<div class="menu">
+<button onclick="trocar('venda')">🏠</button>
+<button onclick="trocar('caixa')">💳</button>
+</div>
+
+<script>
+
+// ROTAS
+const rotas = {
+"SANTA RITA DE CASSIA - BA": {
+"ENT BR 135/ BA 451": 23.20,
+"RIACHAO DAS NEVES - BA": 40.60,
+"BARREIRAS - BA": 55.62
+},
+"BARREIRAS - BA": {
+"RIACHAO DAS NEVES - BA": 15.00,
+"ENT BR 135/ BA 451": 30.00,
+"SANTA RITA DE CASSIA - BA": 55.62
+}
+};
+
+// DATA
+function agora(){
+let d = new Date();
+let dia = String(d.getDate()).padStart(2,'0');
+let mes = String(d.getMonth()+1).padStart(2,'0');
+let ano = d.getFullYear();
+let h = String(d.getHours()).padStart(2,'0');
+let m = String(d.getMinutes()).padStart(2,'0');
+let s = String(d.getSeconds()).padStart(2,'0');
+
+return {
+completa: `${dia}/${mes}/${ano} | ${h}:${m}:${s}`,
+auth: `${dia}/${mes}/${ano} ${h}:${m}:${s}`,
+curta1: `${dia}/${mes}/20`,
+curta2: `${String(ano).slice(2)} ${h}:${m}:${s}`
+};
+}
+
+// CONTADORES
+function gerarNumeroBPe(){
+let n = localStorage.getItem("bpe_numero");
+n = n ? parseInt(n)+1 : 4476199;
+localStorage.setItem("bpe_numero", n);
+return n;
+}
+
+function gerarProtocolo(){
+let p = localStorage.getItem("bpe_protocolo");
+p = p ? parseInt(p)+1 : 921773805399918;
+localStorage.setItem("bpe_protocolo", p);
+return p;
+}
+
+// CAIXA
+let entrada = localStorage.getItem("entrada") || 0;
+let qtd = localStorage.getItem("qtd") || 0;
+
+function atualizar(){
+document.getElementById("entrada").innerText = parseFloat(entrada).toFixed(2);
+document.getElementById("qtd").innerText = qtd;
+}
+
+// IMPRESSÃO
+function imprimirImagem(texto, chave){
+
+const canvas = document.createElement("canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 384;
+canvas.height = 1200;
+
+ctx.fillStyle = "#fff";
+ctx.fillRect(0,0,384,1200);
+
+let y = 20;
+
+let qr = new Image();
+qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data="+chave;
+
+qr.onload = function(){
+
+ctx.drawImage(qr,102,y);
+y+=190;
+
+let logo = new Image();
+logo.src = "logo.png";
+
+logo.onload = function(){
+
+ctx.drawImage(logo,92,y,200,70);
+y+=90;
+
+ctx.font="bold 20px monospace";
+
+texto.split("\n").forEach(l=>{
+ctx.fillText(l,10,y);
+y+=24;
+});
+
+ctx.drawImage(qr,102,y);
+
+let img=canvas.toDataURL("image/png");
+
+window.location.href="rawbt:print?image="+encodeURIComponent(img);
+
+}
+}
+}
+
+// VENDA
+function vender(){
+
+let origem = document.getElementById("origem").value;
+let destino = document.getElementById("destino").value;
+let valor = rotas[origem][destino];
+let f = agora();
+
+let numero = gerarNumeroBPe();
+let protocolo = gerarProtocolo();
+
+entrada = parseFloat(entrada)+valor;
+qtd++;
+
+localStorage.setItem("entrada",entrada);
+localStorage.setItem("qtd",qtd);
+atualizar();
+
+let chave="29"+Date.now();
+
+let texto = `UTILIZE PARA EMBARQUE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+VIACAO NOVO HORIZONTE LTDA
+CNPJ: 60.829.264/0003-46
+Estrada Campinas Pirajá, S/N - KM 05
+Salvador, BA
+VIACAO NOVO HORIZONTE LTDA
+CNPJ: 60.829.264/0003-46
+Estrada Campinas Pirajá, S/N - KM 05
+Salvador, BA
+ORIGEM: ${origem}
+DESTINO: ${destino}
+Data: ${f.completa}
+Poltrona: 0
+Prefixo: 658
+Linha: ${origem} x ${destino}
+Tipo: CONVENCIONAL COM SANITARIO
+Tarifa: R$ ${valor.toFixed(2)}
+Pedagio: R$ 0.00
+Valor total: R$ ${valor.toFixed(2)}
+Desconto: R$ 0.00
+Valor a pagar: R$ ${valor.toFixed(2)}
+FORMA PAGAMENTO
+Dinheiro: R$ ${valor.toFixed(2)}
+Consulte a chave cie Acesso:
+${chave}
+BP-e nº ${numero} Serie 1 ${f.curta1}
+${f.curta2}
+
+
+
+
+
+
+
+
+
+
+
+
+Protocolo de autorização: ${protocolo}
+Data de autorização: ${f.auth}
+
+Tributos totais incidentes (Lei
+Federal 12.741/2012) -
+- - - - - - - - - - - - - - - - `;
+
+localStorage.setItem("ultimo", texto);
+imprimirImagem(texto, chave);
+}
+
+// REIMPRIMIR
+function reimprimir(){
+let texto = localStorage.getItem("ultimo");
+if(texto){
+imprimirImagem(texto, "reprint");
+}
+}
+
+// FECHAR CAIXA (RESET)
+function fecharCaixa(){
+if(confirm("Fechar caixa e resetar números?")){
+localStorage.clear();
+entrada=0;qtd=0;
+atualizar();
+}
+}
+
+// UI
+function trocar(t){
+document.querySelectorAll(".tela").forEach(e=>e.classList.remove("ativa"));
+document.getElementById(t).classList.add("ativa");
+}
+
+function carregarOrigens(){
+let o=document.getElementById("origem");
+o.innerHTML="";
+Object.keys(rotas).forEach(r=>o.innerHTML+=`<option>${r}</option>`);
+atualizarDestinos();
+}
+
+function atualizarDestinos(){
+let o=document.getElementById("origem").value;
+let d=document.getElementById("destino");
+d.innerHTML="";
+Object.keys(rotas[o]).forEach(x=>d.innerHTML+=`<option>${x}</option>`);
+}
+
+carregarOrigens();
+atualizar();
+
+</script>
+
+</body>
+</html>
